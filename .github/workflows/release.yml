@@ -1,0 +1,101 @@
+name: Build & Release (Windows + macOS)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt "pyinstaller>=6.10.0"
+
+      - name: Generate Windows icon
+        run: python build/windows/make_ico.py
+
+      - name: Build HISTORYS.ID.exe
+        run: |
+          pyinstaller --noconfirm --clean --distpath dist --workpath build/windows/output build/windows/historys_id.spec
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-release
+          path: dist/HISTORYS.ID.exe
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt "pyinstaller>=6.10.0"
+
+      - name: Generate macOS icon
+        run: python build/macos/make_icns.py
+
+      - name: Build HISTORYS.ID.app
+        run: |
+          pyinstaller --noconfirm --clean --distpath dist --workpath build/macos/output build/macos/historys_id.spec
+
+      - name: Create macOS DMG
+        run: |
+          mkdir -p build/macos/output/dmg_staging
+          cp -R dist/HISTORYS.ID.app build/macos/output/dmg_staging/
+          ln -s /Applications build/macos/output/dmg_staging/Applications
+          hdiutil create -volname "HISTORYS.ID" -srcfolder build/macos/output/dmg_staging -ov -format UDZO dist/HISTORYS.ID-0.1.0-macOS.dmg
+
+      - name: Upload macOS DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-release
+          path: dist/*.dmg
+
+  release:
+    needs: [build-windows, build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-release
+          path: release-assets
+
+      - name: Download macOS artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: macos-release
+          path: release-assets
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            release-assets/HISTORYS.ID.exe
+            release-assets/*.dmg

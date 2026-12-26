@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+.venv/
+.venv-mac/
+venv/
+env/
+
+# Packaging / build outputs
+dist/
+*.egg-info/
+build/windows/output/
+build/macos/output/
+*.dmg
+
+# Testing / cache
+.pytest_cache/
+.ruff_cache/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

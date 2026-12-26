@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3E5C4D"/>
+      <stop offset="100%" stop-color="#273B31"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="20" y1="16" x2="46" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D7E0C8"/>
+      <stop offset="100%" stop-color="#A3B18A"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Base rounded badge -->
+  <rect x="4" y="4" width="56" height="56" rx="15" fill="url(#bgGrad)"/>
+  <rect x="5" y="5" width="54" height="54" rx="14" stroke="#A3B18A" stroke-opacity="0.28" stroke-width="1.2"/>
+
+  <!-- Minimalist viewfinder corners -->
+  <path d="M14 21V16.5C14 15.12 15.12 14 16.5 14H21" stroke="#A3B18A" stroke-width="2" stroke-linecap="round"/>
+  <path d="M43 14H47.5C48.88 14 50 15.12 50 16.5V21" stroke="#A3B18A" stroke-width="2" stroke-linecap="round"/>
+  <path d="M50 43V47.5C50 48.88 48.88 50 47.5 50H43" stroke="#A3B18A" stroke-width="2" stroke-linecap="round"/>
+  <path d="M21 50H16.5C15.12 50 14 48.88 14 47.5V43" stroke="#A3B18A" stroke-width="2" stroke-linecap="round"/>
+
+  <!-- Precision lens ring -->
+  <circle cx="32" cy="32" r="14.5" stroke="url(#accentGrad)" stroke-width="1.75" stroke-opacity="0.9"/>
+
+  <!-- Elegant geometric 'H' monogram inside lens -->
+  <path d="M26 24.5V39.5" stroke="#F7F7F4" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M38 24.5V39.5" stroke="#F7F7F4" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M26 32H38" stroke="url(#accentGrad)" stroke-width="2.4" stroke-linecap="round"/>
+
+  <!-- Subtle shutter sparkle dot -->
+  <circle cx="44" cy="20" r="2.1" fill="#D7E0C8"/>
+</svg>

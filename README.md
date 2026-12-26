@@ -1,6 +1,10 @@
-# WedPick — Aplikasi Desktop Pemilihan Foto Wedding
+<p align="center">
+  <img src="assets/icons/logo.png" alt="HISTORYS.ID Logo" width="120" />
+</p>
 
-**WedPick** adalah aplikasi desktop lintas platform (**Windows 10/11** dan **macOS**) berbasis Python 3, PySide6, dan Pillow untuk membantu fotografer wedding mencari, meninjau, memilih, dan menyalin foto klien secara cepat dari ribuan file di berbagai subfolder tanpa mengubah foto asli.
+# HISTORYS.ID — Aplikasi Desktop Pemilihan Foto Wedding
+
+**HISTORYS.ID** adalah aplikasi desktop lintas platform (**Windows 10/11** dan **macOS**) berbasis Python 3, PySide6, dan Pillow untuk membantu fotografer wedding mencari, meninjau, memilih, dan menyalin foto klien secara cepat dari ribuan file di berbagai subfolder tanpa mengubah foto asli.
 
 ## Fitur Utama
 
@@ -57,7 +61,7 @@ powershell -ExecutionPolicy Bypass -File .\build\windows\build_windows.ps1
 ```
 
 Hasil build akan tersimpan di `dist\HISTORYS.ID.exe`.  
-*(Tersedia juga GitHub Actions workflow `.github/workflows/build-windows.yml` untuk membangun `.exe` otomatis di runner Windows tanpa perlu PC Windows.)*
+*(Tersedia juga GitHub Actions workflow `.github/workflows/release.yml` untuk membangun `.exe` dan `.dmg` otomatis di runner Windows & macOS.)*
 
 ## Status Pengembangan
 

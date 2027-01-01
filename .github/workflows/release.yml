@@ -67,7 +67,7 @@ jobs:
           mkdir -p build/macos/output/dmg_staging
           cp -R dist/HISTORYS.ID.app build/macos/output/dmg_staging/
           ln -s /Applications build/macos/output/dmg_staging/Applications
-          hdiutil create -volname "HISTORYS.ID" -srcfolder build/macos/output/dmg_staging -ov -format UDZO dist/HISTORYS.ID-0.1.0-macOS.dmg
+          hdiutil create -volname "HISTORYS.ID" -srcfolder build/macos/output/dmg_staging -ov -format UDZO dist/HISTORYS.ID-0.2.0-macOS.dmg
 
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4

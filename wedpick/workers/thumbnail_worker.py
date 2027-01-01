@@ -6,7 +6,7 @@ import os
 from collections import OrderedDict
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QRunnable, QSize, QThreadPool, Signal
+from PySide6.QtCore import QObject, QRunnable, QSize, Qt, QThreadPool, Signal
 from PySide6.QtGui import QImage, QImageReader, QPixmap
 
 from wedpick.config.constants import THUMBNAIL_MEMORY_CACHE_MAX
@@ -72,7 +72,7 @@ class _ThumbnailTask(QRunnable):
             orig = reader.size()
             px = max(120, self._target_size * 2)
             if orig.isValid() and (orig.width() > px or orig.height() > px):
-                scaled = orig.scaled(QSize(px, px), mode=Qt.AspectRatioMode.KeepAspectRatio)  # type: ignore[name-defined]
+                scaled = orig.scaled(QSize(px, px), Qt.AspectRatioMode.KeepAspectRatio)
                 reader.setScaledSize(scaled)
             img = reader.read()
             if not img.isNull():
@@ -81,10 +81,6 @@ class _ThumbnailTask(QRunnable):
             pass
 
         return None
-
-
-# Import Qt untuk fallback aspect ratio mode di atas
-from PySide6.QtCore import Qt  # noqa: E402
 
 
 class ThumbnailManager(QObject):

@@ -4,13 +4,16 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wedpick"
-version = "0.1.0"
+version = "0.2.0"
 description = "Aplikasi desktop lintas platform untuk mencari, memilih, dan mengumpulkan foto wedding."
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "PySide6-Essentials>=6.8.0",
     "Pillow>=11.0.0",
+    "rawpy>=0.24.0",
+    "pillow-heif>=0.20.0",
+    "pillow-jxl-plugin>=1.3.0",
 ]
 
 [tool.pytest.ini_options]

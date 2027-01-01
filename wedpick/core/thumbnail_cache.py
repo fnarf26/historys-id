@@ -1,14 +1,19 @@
-"""Generator & cache thumbnail berbasis Pillow dengan dukungan orientasi EXIF."""
+"""Generator & cache thumbnail berbasis LibRaw/Pillow dengan dukungan orientasi EXIF."""
 
 from __future__ import annotations
 
 import hashlib
-import io
 import os
 import tempfile
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from PIL import Image
+
+from wedpick.core.image_loader import (
+    decode_preview_jpeg,
+    decode_thumbnail_jpeg,
+    flatten_to_rgb,
+)
 
 # Izinkan gambar beresolusi sangat tinggi (kamera medium format / panorama wedding)
 Image.MAX_IMAGE_PIXELS = 250_000_000
@@ -32,14 +37,7 @@ def get_disk_cache_path(cache_dir: Path, cache_key: str) -> Path:
 
 def _flatten_to_rgb(img: Image.Image) -> Image.Image:
     """Mengonversi berbagai mode warna Pillow ke RGB yang aman untuk disimpan sebagai JPEG."""
-    if img.mode == "RGB":
-        return img
-    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
-        rgba = img.convert("RGBA")
-        background = Image.new("RGB", rgba.size, (245, 245, 242))
-        background.paste(rgba, mask=rgba.split()[-1])
-        return background
-    return img.convert("RGB")
+    return flatten_to_rgb(img)
 
 
 def generate_thumbnail_bytes(
@@ -50,9 +48,9 @@ def generate_thumbnail_bytes(
     cache_dir: Path | None = None,
     dpr: int = 2,
 ) -> bytes | None:
-    """Memuat thumbnail JPEG dari disk cache atau membuatnya secara efisien dengan Pillow.
+    """Memuat thumbnail JPEG dari disk cache atau membuatnya secara efisien dengan LibRaw/Pillow.
 
-    Mengembalikan bytes JPEG siap muat ke QImage, atau None jika format tidak didukung Pillow.
+    Mengembalikan bytes JPEG siap muat ke QImage, atau None jika format tidak didukung atau rusak.
     """
     pixel_target = max(120, int(target_size) * max(1, dpr))
     disk_path: Path | None = None
@@ -66,24 +64,8 @@ def generate_thumbnail_bytes(
         except OSError:
             pass
 
-    try:
-        with Image.open(path) as img:
-            # draft() mempercepat decoding JPEG resolusi besar 4-8x
-            if img.format == "JPEG":
-                try:
-                    img.draft("RGB", (pixel_target * 2, pixel_target * 2))
-                except Exception:  # noqa: BLE001
-                    pass
-
-            # Hormati rotasi EXIF agar foto potret tidak miring
-            img = ImageOps.exif_transpose(img)
-            img.thumbnail((pixel_target, pixel_target), Image.Resampling.LANCZOS)
-            rgb = _flatten_to_rgb(img)
-
-            buf = io.BytesIO()
-            rgb.save(buf, format="JPEG", quality=84)
-            data = buf.getvalue()
-    except Exception:  # noqa: BLE001
+    data = decode_thumbnail_jpeg(path, pixel_target=pixel_target, quality=84)
+    if not data:
         return None
 
     if disk_path is not None:
@@ -97,20 +79,7 @@ def load_preview_image_bytes(
     max_dimension: int = 2200,
 ) -> tuple[bytes | None, tuple[int, int]]:
     """Memuat gambar berkualitas tinggi untuk dialog pratinjau beserta resolusi aslinya."""
-    try:
-        with Image.open(path) as img:
-            img = ImageOps.exif_transpose(img)
-            orig_size = (img.width, img.height)
-
-            if max(orig_size) > max_dimension:
-                img.thumbnail((max_dimension, max_dimension), Image.Resampling.LANCZOS)
-
-            rgb = _flatten_to_rgb(img)
-            buf = io.BytesIO()
-            rgb.save(buf, format="JPEG", quality=92)
-            return buf.getvalue(), orig_size
-    except Exception:  # noqa: BLE001
-        return None, (0, 0)
+    return decode_preview_jpeg(path, max_dimension=max_dimension, quality=92)
 
 
 def _atomic_write_bytes(target_path: Path, data: bytes) -> None:

@@ -3,22 +3,54 @@
 
 from pathlib import Path
 
+from PyInstaller.utils.hooks import (
+    collect_all,
+    collect_delvewheel_libs_directory,
+    collect_dynamic_libs,
+)
+
 PROJECT_ROOT = Path(SPECPATH).resolve().parent.parent
 ICON_PATH = PROJECT_ROOT / "build" / "windows" / "HISTORYS.ID.ico"
 VERSION_FILE = PROJECT_ROOT / "build" / "windows" / "version_info.txt"
 
 block_cipher = None
 
+extra_datas = [
+    (str(PROJECT_ROOT / "assets"), "assets"),
+]
+extra_binaries = []
+extra_hiddenimports = [
+    "PySide6.QtSvg",
+    "numpy",
+    "_pillow_heif",
+]
+
+for _pkg in ("rawpy", "pillow_heif", "pillow_jxl"):
+    _datas, _binaries, _hidden = collect_all(_pkg)
+    extra_datas += _datas
+    extra_binaries += _binaries
+    extra_hiddenimports += _hidden
+    extra_datas, extra_binaries = collect_delvewheel_libs_directory(
+        _pkg,
+        datas=extra_datas,
+        binaries=extra_binaries,
+    )
+
+extra_datas, extra_binaries = collect_delvewheel_libs_directory(
+    "pillow_jxl",
+    libdir_name="pillow_jxl_plugin.libs",
+    datas=extra_datas,
+    binaries=extra_binaries,
+)
+extra_binaries += collect_dynamic_libs("numpy")
+extra_hiddenimports = list(dict.fromkeys(extra_hiddenimports))
+
 a = Analysis(
     [str(PROJECT_ROOT / "main.py")],
     pathex=[str(PROJECT_ROOT)],
-    binaries=[],
-    datas=[
-        (str(PROJECT_ROOT / "assets"), "assets"),
-    ],
-    hiddenimports=[
-        "PySide6.QtSvg",
-    ],
+    binaries=extra_binaries,
+    datas=extra_datas,
+    hiddenimports=extra_hiddenimports,
     hookspath=[],
     hooksconfig={},
     runtime_hooks=[],

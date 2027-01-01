@@ -29,6 +29,16 @@ IGNORED_DIR_NAMES: frozenset[str] = frozenset(
     }
 )
 
+# Berkas sistem / thumbnail cache OS yang dilewati saat pemindaian (lowercase)
+IGNORED_FILE_NAMES: frozenset[str] = frozenset(
+    {
+        ".ds_store",
+        "thumbs.db",
+        "ehthumbs.db",
+        "desktop.ini",
+    }
+)
+
 ProgressCallback = Callable[[int, int, str], None]
 
 
@@ -42,8 +52,8 @@ def _is_ignored_dir(name: str) -> bool:
 
 
 def _is_ignored_file(name: str) -> bool:
-    # Abaikan berkas metadata AppleDouble (._IMG_001.JPG) & berkas tersembunyi
-    return name.startswith("._") or name.startswith(".")
+    # Abaikan berkas metadata AppleDouble (._IMG_001.JPG), berkas tersembunyi, dan sampah OS
+    return name.startswith("._") or name.startswith(".") or name.lower() in IGNORED_FILE_NAMES
 
 
 def scan_folder(

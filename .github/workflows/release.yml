@@ -64,10 +64,14 @@ jobs:
 
       - name: Create macOS DMG
         run: |
+          APP_VERSION="${GITHUB_REF_NAME#v}"
+          if [[ "${GITHUB_REF}" != refs/tags/v* ]]; then
+            APP_VERSION="0.2.1"
+          fi
           mkdir -p build/macos/output/dmg_staging
           cp -R dist/HISTORYS.ID.app build/macos/output/dmg_staging/
           ln -s /Applications build/macos/output/dmg_staging/Applications
-          hdiutil create -volname "HISTORYS.ID" -srcfolder build/macos/output/dmg_staging -ov -format UDZO dist/HISTORYS.ID-0.2.0-macOS.dmg
+          hdiutil create -volname "HISTORYS.ID" -srcfolder build/macos/output/dmg_staging -ov -format UDZO "dist/HISTORYS.ID-${APP_VERSION}-macOS.dmg"
 
       - name: Upload macOS DMG artifact
         uses: actions/upload-artifact@v4
@@ -75,10 +79,13 @@ jobs:
           name: macos-release
           path: dist/*.dmg
 
-  release:
-    needs: [build-windows, build-macos]
+  release-windows:
+    needs: [build-windows]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    concurrency:
+      group: gh-release-${{ github.ref }}
+      cancel-in-progress: false
     steps:
       - name: Download Windows artifact
         uses: actions/download-artifact@v4
@@ -86,16 +93,32 @@ jobs:
           name: windows-release
           path: release-assets
 
+      - name: Publish Windows asset to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/HISTORYS.ID.exe
+
+  release-macos:
+    needs: [build-macos]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: gh-release-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
       - name: Download macOS artifact
         uses: actions/download-artifact@v4
         with:
           name: macos-release
           path: release-assets
 
-      - name: Create GitHub Release
+      - name: Publish macOS asset to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: true
+          fail_on_unmatched_files: true
           files: |
-            release-assets/HISTORYS.ID.exe
             release-assets/*.dmg

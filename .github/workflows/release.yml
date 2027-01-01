@@ -1,4 +1,4 @@
-name: Build & Release (Windows + macOS)
+name: Build & Release (Windows + macOS + Linux)
 
 on:
   workflow_dispatch:
@@ -66,7 +66,7 @@ jobs:
         run: |
           APP_VERSION="${GITHUB_REF_NAME#v}"
           if [[ "${GITHUB_REF}" != refs/tags/v* ]]; then
-            APP_VERSION="0.2.1"
+            APP_VERSION="0.2.2"
           fi
           mkdir -p build/macos/output/dmg_staging
           cp -R dist/HISTORYS.ID.app build/macos/output/dmg_staging/
@@ -78,6 +78,66 @@ jobs:
         with:
           name: macos-release
           path: dist/*.dmg
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Qt system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxcb-cursor0 \
+            libxcb-icccm4 \
+            libxcb-image0 \
+            libxcb-keysyms1 \
+            libxcb-randr0 \
+            libxcb-render-util0 \
+            libxcb-shape0 \
+            libxcb-xinerama0 \
+            libxcb-xkb1 \
+            libxkbcommon-x11-0 \
+            libxkbcommon0 \
+            libegl1 \
+            libgl1 \
+            libfontconfig1 \
+            libdbus-1-3 \
+            libwayland-client0 \
+            libwayland-cursor0 \
+            libwayland-egl1
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt "pyinstaller>=6.10.0"
+
+      - name: Build HISTORYS.ID (Linux one-file)
+        run: |
+          pyinstaller --noconfirm --clean --distpath dist --workpath build/linux/output build/linux/historys_id.spec
+          chmod +x dist/HISTORYS.ID
+
+      - name: Package Linux tar.gz archive
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            APP_VERSION="${GITHUB_REF_NAME#v}"
+          else
+            APP_VERSION="$(python -c 'import re, pathlib; m = re.search(r"^APP_VERSION\s*=\s*\"([^\"]+)\"", pathlib.Path("wedpick/config/constants.py").read_text(encoding="utf-8"), re.M); print(m.group(1) if m else "0.2.2")')"
+          fi
+          ARCH="$(uname -m)"
+          tar --owner=0 --group=0 --mode='0755' -C dist -czf "dist/HISTORYS.ID-${APP_VERSION}-linux-${ARCH}.tar.gz" "HISTORYS.ID"
+
+      - name: Upload Linux release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-release
+          path: dist/*-linux-*.tar.gz
 
   release-windows:
     needs: [build-windows]
@@ -122,3 +182,25 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             release-assets/*.dmg
+
+  release-linux:
+    needs: [build-linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: gh-release-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Download Linux artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-release
+          path: release-assets
+
+      - name: Publish Linux asset to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/*-linux-*.tar.gz

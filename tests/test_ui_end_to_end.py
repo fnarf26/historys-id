@@ -203,6 +203,111 @@ class TestUIEndToEnd(unittest.TestCase):
         # Kembalikan ukuran thumbnail default
         self.window.gallery_panel.set_thumbnail_size(220)
 
+    def test_numbered_list_owner_workflow_ignores_prefix_and_preserves_numeric_filenames(self) -> None:
+        numbered_dir = self._root / "photos_owner_numbered"
+        numbered_dir.mkdir(parents=True, exist_ok=True)
+
+        target_files = [
+            "historysid 535.JPG",
+            "historysid_529.NEF",
+            "DSC_0527.NEF",
+            "IMG_0528.JPG",
+            "523.jpg",
+            "HISTORYS.ID (195).JPG",
+            "historysid 198.JPG",
+            "historysid_198.NEF",
+            "DSC_0198.NEF",
+            "IMG_0198.JPG",
+            "198.jpg",
+            "DSC_0202.NEF",
+            "IMG_0203.JPG",
+            "historysid 207.JPG",
+            "historysid_208.NEF",
+            "228.jpg",
+        ]
+        decoy_files = [
+            "DSC_0044.NEF",
+            "DSC_0050.NEF",
+            "historysid 50.jpg",
+            "50.jpg",
+            "0050.NEF",
+            "historysid 55.jpg",
+        ]
+        for idx, name in enumerate(target_files + decoy_files):
+            path = numbered_dir / name
+            if path.suffix.lower() in (".jpg", ".jpeg"):
+                _make_sample_jpeg(path, ((idx * 17) % 255, (idx * 31) % 255, (idx * 47) % 255), (320, 240))
+            else:
+                path.write_bytes(b"raw-placeholder")
+
+        owner_text = "\n".join(
+            [
+                "44. historysid 535",
+                "45. historysid 529",
+                "46. historysid 527",
+                "47. historysid 528",
+                "48. historysid 523",
+                "49. historysid 195",
+                "50. historysid 198",
+                "51. historysid 202",
+                "52. historysid 203",
+                "53. historysid 207",
+                "54. historysid 208",
+                "55. historysid 228",
+            ]
+        )
+
+        try:
+            self.window.load_folder(numbered_dir)
+            self.assertTrue(
+                self._wait_until(
+                    lambda: self.window.photo_index is not None
+                    and self.window.photo_index.root_folder == numbered_dir.resolve()
+                ),
+                "Pemindaian folder photos_owner_numbered tidak selesai tepat waktu",
+            )
+
+            self.window.left_panel._filenames_edit.setPlainText(owner_text)
+            self.app.processEvents()
+            self.assertEqual(self.window.left_panel._line_count_label.text(), "12 nama")
+            self.assertEqual(
+                self.window.left_panel.get_cleaned_filenames(),
+                ["535", "529", "527", "528", "523", "195", "198", "202", "203", "207", "208", "228"],
+            )
+
+            self.window.left_panel._search_btn.click()
+            self.app.processEvents()
+
+            result = self.window.last_search_result
+            self.assertIsNotNone(result)
+            assert result is not None
+            self.assertEqual(result.found_query_count, 12)
+            self.assertEqual(result.missing_queries, [])
+            found_names = {item.entry.filename for item in result.all_items}
+            self.assertEqual(found_names, set(target_files))
+            for decoy in decoy_files:
+                self.assertNotIn(decoy, found_names)
+
+            # Nama file berawalan angka tetap dapat dicari secara normal melalui UI
+            self.window.left_panel._filenames_edit.setPlainText("50.jpg\n0050.NEF")
+            self.app.processEvents()
+            self.assertEqual(self.window.left_panel._line_count_label.text(), "2 nama")
+            self.window.left_panel._search_btn.click()
+            self.app.processEvents()
+
+            numeric_res = self.window.last_search_result
+            self.assertIsNotNone(numeric_res)
+            assert numeric_res is not None
+            self.assertEqual({item.entry.filename for item in numeric_res.all_items}, {"50.jpg", "0050.NEF"})
+            self.assertEqual(numeric_res.missing_queries, [])
+        finally:
+            self.window.left_panel._filenames_edit.clear()
+            self.window.load_folder(self._photos_dir)
+            self._wait_until(
+                lambda: self.window.photo_index is not None
+                and self.window.photo_index.root_folder == self._photos_dir.resolve()
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

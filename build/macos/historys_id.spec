@@ -114,8 +114,8 @@ app = BUNDLE(
     info_plist={
         "CFBundleName": "HISTORYS.ID",
         "CFBundleDisplayName": "HISTORYS.ID",
-        "CFBundleShortVersionString": "0.2.1",
-        "CFBundleVersion": "0.2.1",
+        "CFBundleShortVersionString": "0.2.2",
+        "CFBundleVersion": "0.2.2",
         "NSHighResolutionCapable": True,
         "LSMinimumSystemVersion": "11.0",
         "NSHumanReadableCopyright": "HISTORYS.ID",

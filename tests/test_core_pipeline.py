@@ -11,7 +11,7 @@ from pathlib import Path
 
 from wedpick.core.exporter import export_photos, sanitize_folder_name
 from wedpick.core.scanner import ScanCancelledError, scan_folder
-from wedpick.core.search_engine import normalize_query_token, search_index
+from wedpick.core.search_engine import normalize_query_token, parse_query_tokens, search_index
 from wedpick.models.photo import ConflictPolicy, PhotoEntry, PhotoIndex
 
 
@@ -117,6 +117,158 @@ class TestScannerAndSearch(unittest.TestCase):
             },
         )
         self.assertEqual(result.missing_queries, ["99999"])
+
+    def test_owner_numbered_list_parsing_and_search(self) -> None:
+        owner_text = "\n".join(
+            [
+                "44. historysid 535",
+                "45. historysid 529",
+                "46. historysid 527",
+                "47. historysid 528",
+                "48. historysid 523",
+                "49. historysid 195",
+                "50. historysid 198",
+                "51. historysid 202",
+                "52. historysid 203",
+                "53. historysid 207",
+                "54. historysid 208",
+                "55. historysid 228",
+            ]
+        )
+        expected_targets = [
+            "535",
+            "529",
+            "527",
+            "528",
+            "523",
+            "195",
+            "198",
+            "202",
+            "203",
+            "207",
+            "208",
+            "228",
+        ]
+        self.assertEqual(parse_query_tokens(owner_text), expected_targets)
+
+        folder = self.root / "owner_numbered_test"
+        folder.mkdir()
+        target_files = [
+            "historysid 535.JPG",
+            "historysid_529.NEF",
+            "DSC_0527.NEF",
+            "IMG_0528.JPG",
+            "523.jpg",
+            "HISTORYS.ID (195).JPG",
+            "historysid 198.JPG",
+            "historysid_198.NEF",
+            "DSC_0198.NEF",
+            "IMG_0198.JPG",
+            "198.jpg",
+            "DSC_0202.NEF",
+            "IMG_0203.JPG",
+            "historysid 207.JPG",
+            "historysid_208.NEF",
+            "228.jpg",
+        ]
+        decoy_files = [
+            "DSC_0044.NEF",
+            "historysid 44.jpg",
+            "DSC_0050.NEF",
+            "historysid 50.jpg",
+            "50.jpg",
+            "0050.NEF",
+            "DSC_0055.NEF",
+            "historysid 55.jpg",
+        ]
+        for name in target_files + decoy_files:
+            (folder / name).write_bytes(b"img-bytes")
+
+        index = scan_folder(folder)
+        result = search_index(index, owner_text.splitlines())
+
+        self.assertEqual(result.raw_query_count, 12)
+        self.assertEqual(result.unique_query_count, 12)
+        self.assertEqual(result.found_query_count, 12)
+        self.assertEqual(result.missing_queries, [])
+
+        found_names = {item.entry.filename for item in result.all_items}
+        self.assertEqual(found_names, set(target_files))
+        for variant_198 in (
+            "historysid 198.JPG",
+            "historysid_198.NEF",
+            "DSC_0198.NEF",
+            "IMG_0198.JPG",
+            "198.jpg",
+        ):
+            self.assertIn(variant_198, found_names)
+        for decoy in decoy_files:
+            self.assertNotIn(decoy, found_names)
+
+        # Verifikasi panggilan langsung dengan string multi-baris tunggal juga didukung
+        direct_result = search_index(index, [owner_text])
+        self.assertEqual({item.entry.filename for item in direct_result.all_items}, set(target_files))
+        self.assertEqual(direct_result.missing_queries, [])
+
+    def test_numbered_list_delimiter_variations_and_compatibility(self) -> None:
+        numbered_cases = [
+            ("50. historysid 198", "198"),
+            ("50) historysid 198", "198"),
+            ("50: historysid 198", "198"),
+            ("50 - historysid 198", "198"),
+            ("50 – historysid 198", "198"),
+            ("#50. historysid 198", "198"),
+            ("#50 historysid 198", "198"),
+            ("(50) historysid 198", "198"),
+            ("50. 198", "198"),
+            ("50. HISTORYS.ID (198)", "198"),
+            ("50. - historysid 198", "198"),
+            ("50)historysid 198", "198"),
+        ]
+        for raw, expected in numbered_cases:
+            with self.subTest(raw=raw):
+                self.assertEqual(normalize_query_token(raw), expected)
+
+        for bare in ("50.", "50)", "50:", "50 -", "#50.", "#50)", "44. -"):
+            with self.subTest(bare=bare):
+                self.assertEqual(normalize_query_token(bare), "")
+
+        preserved_cases = [
+            ("IMG_001.jpg", "IMG_001.jpg"),
+            ("50.jpg", "50.jpg"),
+            ("0050.NEF", "0050.NEF"),
+            ("2026-01-01_198.jpg", "2026-01-01_198.jpg"),
+            ("01-198.jpg", "01-198.jpg"),
+            ("50.001", "50.001"),
+            ("12:30", "12:30"),
+            ("(50).jpg", "(50).jpg"),
+            ("1. 50.jpg", "50.jpg"),
+            ("50. DSC_0198.NEF", "DSC_0198.NEF"),
+            (r'1. "D:\Wedding, Akad\IMG_002.JPG"', "IMG_002.JPG"),
+            ("Andi's_1.jpg", "Andi's_1.jpg"),
+        ]
+        for raw, expected in preserved_cases:
+            with self.subTest(preserved=raw):
+                self.assertEqual(normalize_query_token(raw), expected)
+
+        delimited = '44. historysid 535, 50. historysid 198; "D:\\Wedding, Akad\\IMG_001.jpg", 50.jpg; 0050.NEF'
+        self.assertEqual(
+            parse_query_tokens(delimited),
+            ["535", "198", "IMG_001.jpg", "50.jpg", "0050.NEF"],
+        )
+
+        folder = self.root / "compat_files"
+        folder.mkdir()
+        for name in ("50.jpg", "0050.NEF", "2026-01-01_198.jpg", "DSC_0050.NEF"):
+            (folder / name).write_bytes(b"compat")
+
+        index = scan_folder(folder)
+        exact_res = search_index(index, ["50.jpg", "0050.NEF", "2026-01-01_198.jpg"])
+        self.assertEqual(
+            {item.entry.filename for item in exact_res.all_items},
+            {"50.jpg", "0050.NEF", "2026-01-01_198.jpg"},
+        )
+        self.assertEqual(exact_res.missing_queries, [])
 
     def test_o1_search_performance_large_collection(self) -> None:
         # Simulasikan 20.000 foto terindeks & 2.000 pencarian nama file

@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from wedpick.core.search_engine import parse_query_tokens
 from wedpick.ui.icons import load_svg_icon
 from wedpick.ui.theme import ThemePalette
 
@@ -168,11 +169,10 @@ class LeftPanel(QFrame):
             "HISTORYS.ID  (2)\n"
             "HISTORYS 1\n"
             "HISTORYS (1)\n\n"
-            "Contoh filter (cukup masukkan angkanya):\n"
+            "Contoh filter (cukup angkanya atau daftar bernomor):\n"
             "1\n"
             "2\n"
-            "32\n"
-            "105"
+            "50. historysid 198"
         )
         self._filenames_edit.textChanged.connect(self._on_text_changed)
         input_layout.addWidget(self._filenames_edit, 1)
@@ -224,9 +224,8 @@ class LeftPanel(QFrame):
         self.apply_palette(palette)
 
     def get_cleaned_filenames(self) -> list[str]:
-        """Mengambil daftar nama file bersih (tanpa spasi berlebih & tanpa baris kosong)."""
-        raw_text = self._filenames_edit.toPlainText()
-        return [line.strip() for line in raw_text.splitlines() if line.strip()]
+        """Mengambil daftar target bersih (tanpa nomor urut depan, spasi berlebih, atau baris kosong)."""
+        return parse_query_tokens(self._filenames_edit.toPlainText())
 
     def clear_filenames(self) -> None:
         self._filenames_edit.clear()
@@ -287,11 +286,12 @@ class LeftPanel(QFrame):
         count = len(names)
         self._line_count_label.setText(f"{count:,} nama")
         self._clear_input_btn.setEnabled(bool(self._filenames_edit.toPlainText()))
-        self._refresh_search_button()
+        self._refresh_search_button(has_input=bool(names))
         self.filenames_count_changed.emit(count)
 
-    def _refresh_search_button(self) -> None:
-        has_input = bool(self.get_cleaned_filenames())
+    def _refresh_search_button(self, has_input: bool | None = None) -> None:
+        if has_input is None:
+            has_input = bool(self.get_cleaned_filenames())
         enabled = has_input and not self._scan_progress.isVisible()
         self._search_btn.setEnabled(enabled)
         search_icon_color = self._palette.primary_text if enabled else self._palette.text_muted

@@ -88,6 +88,55 @@ class TestStage1Foundation(unittest.TestCase):
         self.assertFalse(self.window.left_panel._clear_input_btn.isEnabled())
         self.assertFalse(self.window.left_panel._search_btn.isEnabled())
 
+    def test_numbered_list_and_delimited_input_cleaning(self) -> None:
+        owner_text = "\n".join(
+            [
+                "44. historysid 535",
+                "45. historysid 529",
+                "46. historysid 527",
+                "47. historysid 528",
+                "48. historysid 523",
+                "49. historysid 195",
+                "50. historysid 198",
+                "51. historysid 202",
+                "52. historysid 203",
+                "53. historysid 207",
+                "54. historysid 208",
+                "55. historysid 228",
+            ]
+        )
+        self.window.left_panel._filenames_edit.setPlainText(owner_text)
+        self.app.processEvents()
+
+        self.assertEqual(
+            self.window.left_panel.get_cleaned_filenames(),
+            ["535", "529", "527", "528", "523", "195", "198", "202", "203", "207", "208", "228"],
+        )
+        self.assertEqual(self.window.left_panel._line_count_label.text(), "12 nama")
+        self.assertTrue(self.window.left_panel._search_btn.isEnabled())
+
+        # Baris hanya berisi nomor urut kosong tidak boleh dihitung sebagai target
+        self.window.left_panel._filenames_edit.setPlainText("44.\n45)\n46:")
+        self.app.processEvents()
+        self.assertEqual(self.window.left_panel.get_cleaned_filenames(), [])
+        self.assertEqual(self.window.left_panel._line_count_label.text(), "0 nama")
+        self.assertFalse(self.window.left_panel._search_btn.isEnabled())
+        self.assertTrue(self.window.left_panel._clear_input_btn.isEnabled())
+
+        # Daftar pisah koma/titik koma & nama file berawalan angka tetap utuh
+        self.window.left_panel._filenames_edit.setPlainText(
+            "50.jpg, 0050.NEF; 2026-01-01_198.jpg, 50) historysid 198"
+        )
+        self.app.processEvents()
+        self.assertEqual(
+            self.window.left_panel.get_cleaned_filenames(),
+            ["50.jpg", "0050.NEF", "2026-01-01_198.jpg", "198"],
+        )
+        self.assertEqual(self.window.left_panel._line_count_label.text(), "4 nama")
+
+        self.window.left_panel._clear_input_btn.click()
+        self.app.processEvents()
+
     def test_gallery_filter_switching(self) -> None:
         for key in (
             GalleryPanel.FILTER_FOUND,

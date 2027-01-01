@@ -10,7 +10,7 @@ APP_DISPLAY_NAME = "HISTORYS.ID"
 APP_TAGLINE = "Pemilihan Foto Wedding"
 APP_ORG = "HISTORYS.ID"
 APP_DOMAIN = "historys.id"
-APP_VERSION = "0.2.1"
+APP_VERSION = "0.2.2"
 
 # Lokasi akar proyek (berfungsi di mode source maupun PyInstaller bundle)
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
